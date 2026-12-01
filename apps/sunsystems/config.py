@@ -910,6 +910,8 @@ def get_imprest_retirement_postings(document) -> list[dict]:
                     "lines": [
                         {
                             "account": scenario_account(line),
+                            **({"account_name": str(line.get("accountName") or "").strip()}
+                               if str(line.get("accountName") or "").strip() else {}),
                             "dc": line.get("dc") or "D",
                             "amount_source": line.get("amountSource") or "spent",
                         }

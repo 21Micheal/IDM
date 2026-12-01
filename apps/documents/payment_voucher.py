@@ -274,17 +274,33 @@ def _voucher_values(document, retirement: dict, posting, requisitioner) -> dict 
     # (under) from reimbursement (over), while the voucher amount stays the
     # absolute variance in either case.
     account_code = ""
+    account_name = ""
     scenario_lines = ((retirement.get("scenarios") or {}).get(scenario_name) or {}).get("lines") or []
+    # A refund voucher is payable to the bank account receiving the returned
+    # funds. If the template has an account name configured on that variance
+    # line, use it for both the payee and the displayed account code. This is
+    # an optional static fallback until SunSystems account-name lookup exists.
     for line in scenario_lines:
         if not isinstance(line, dict):
             continue
         amount_source = str(line.get("amount_source") or "spent").strip().lower()
-        if amount_source == "variance" and str(line.get("dc") or "D").strip().upper() == "D":
+        if amount_source == "variance" and line.get("account_name"):
+            account_name = str(line.get("account_name") or "").strip()
             account_code = resolve_value(line.get("account"), values).strip()
-            if account_code:
+            if account_name:
                 break
+    if not account_code:
+        for line in scenario_lines:
+            if not isinstance(line, dict):
+                continue
+            amount_source = str(line.get("amount_source") or "spent").strip().lower()
+            if amount_source == "variance" and str(line.get("dc") or "D").strip().upper() == "D":
+                account_code = resolve_value(line.get("account"), values).strip()
+                if account_code:
+                    break
+    payment_to = account_name if scenario_name == "under" and account_name else person_name
     return {
-        "voucher_payment_to": person_name,
+        "voucher_payment_to": payment_to,
         "voucher_account_code": account_code,
         "voucher_name": person_name,
         "voucher_date": today,

@@ -262,6 +262,8 @@ export type RetirementAmountSource = "issued" | "spent" | "variance";
 
 export interface RetirementLine {
   account: string;
+  /** Optional display name for the account (used as Payment to on refund vouchers). */
+  accountName?: string;
   accountSource?: AccountCodeSource;
   dc: "D" | "C";
   amountSource: RetirementAmountSource;
@@ -1652,6 +1654,7 @@ function compileSunSystems(template: Template): SunSystemsConfig | undefined {
         const toScenario = (s: RetirementScenario) => ({
           lines: s.lines.map((l) => ({
             account: accountSpec(l.accountSource, l.account),
+            ...(l.accountName?.trim() ? { account_name: l.accountName.trim() } : {}),
             dc: l.dc ?? "D",
             amount_source: l.amountSource ?? "spent",
           })),
@@ -3455,6 +3458,11 @@ function RetirementScenarioEditor({ label, hint, scenario, onChange }: {
           <Plus className="h-3 w-3" /> Add line
         </button>
       </div>
+      {label.toLowerCase().includes("underspend") && (
+        <p className="mb-2 border border-[#B9D9EA] bg-[#F2F8FC] px-2 py-1.5 text-[10px] text-[#405767]">
+          On the variance line, enter the bank account name to show it as “Payment to” on an under-spend refund voucher.
+        </p>
+      )}
       <div className="space-y-1.5">
         {scenario.lines.map((line, idx) => (
           <div key={idx} className="grid min-w-0 grid-cols-[minmax(0,1fr)_90px_minmax(0,1fr)_auto] gap-1.5 items-center">
@@ -3464,6 +3472,9 @@ function RetirementScenarioEditor({ label, hint, scenario, onChange }: {
               <input className={cn(iCls, "font-mono")} value={line.account}
                 onChange={(e) => updateLine(idx, { account: e.target.value })}
                 placeholder="Manual account / fallback" />
+              <input className={iCls} value={line.accountName ?? ""}
+                onChange={(e) => updateLine(idx, { accountName: e.target.value || undefined })}
+                placeholder="Account / payee name (optional)" />
             </div>
             <CustomListbox
               value={line.dc}
