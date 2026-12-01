@@ -433,7 +433,21 @@ function buildRetirementReview(sections: unknown[], values: Record<string, unkno
     const type = String(field.type ?? "");
     const key = String(field.key ?? field.id ?? "");
     const label = String(field.label ?? key);
-    if (!isVisible(field) || ["heading", "divider", "spacer", "button"].includes(type)) continue;
+    const tableIdentity = `${label} ${key}`.toLowerCase();
+    const isRefundTable = /refund|under.?spend|under.?expend/.test(tableIdentity);
+    const isNilTable = /nil|exact|settlement/.test(tableIdentity);
+    const isClaimTable = /claim|extra.?expense|over.?spend|over.?expend|expenditure/.test(tableIdentity)
+      || (field.workflowRole === "retirement_expenses" && !isRefundTable && !isNilTable);
+    // A selected outcome's table belongs in the confirmation even if its
+    // visibility rule uses a legacy checkbox value format. Other scenario
+    // tables remain subject to their configured visibility rule.
+    const selectedOutcomeTable = type === "table" && (
+      (isRefund && isRefundTable)
+      || (isClaim && isClaimTable)
+      || (isExact && isNilTable)
+    );
+    if ((field.hidden || (!isVisible(field) && !selectedOutcomeTable))
+      || ["heading", "divider", "spacer", "button"].includes(type)) continue;
 
     if (type === "info") {
       if (outcome === "Nil retirement") {
@@ -449,10 +463,15 @@ function buildRetirementReview(sections: unknown[], values: Record<string, unkno
     }
 
     if (type === "table") {
-      // The expenditure breakdown is only part of a Claim. Old rows can stay
-      // in saved form data after users switch to Nil/Refund, so don't show
-      // those stale rows in the confirmation dialog.
-      if (field.workflowRole === "retirement_expenses" && hasExplicitOutcomeChoices && !isClaim) continue;
+      // Old scenario rows can remain in previously saved submissions. Show
+      // only the table associated with the selected outcome when a template
+      // explicitly offers Nil/Refund/Claim choices.
+      if (hasExplicitOutcomeChoices && (
+        (isRefundTable && !isRefund)
+        || (isClaimTable && !isClaim)
+        || (isNilTable && !isExact)
+        || (field.workflowRole === "retirement_expenses" && !isRefundTable && !isClaimTable && !isNilTable && !isClaim)
+      )) continue;
       const columns = (Array.isArray(field.columns) ? field.columns : [])
         .filter((column: Record<string, any>) => column?.key && !column.hidden)
         .map((column: Record<string, any>) => ({ key: String(column.key), label: String(column.label ?? column.key) }));
