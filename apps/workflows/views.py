@@ -106,11 +106,30 @@ class WorkflowTemplateViewSet(viewsets.ModelViewSet):
         new_name = request.data.get("name", f"{source.name} (copy)")
         if WorkflowTemplate.objects.filter(name=new_name).exists():
             return Response({"detail": f"A template named '{new_name}' already exists."}, status=400)
+
+        document_type = None
+        if source.target_type == "document":
+            from apps.documents.models import DocumentType
+
+            requested_document_type = request.data.get("document_type", source.document_type_id)
+            try:
+                document_type = DocumentType.objects.get(pk=requested_document_type)
+            except (DocumentType.DoesNotExist, ValueError, TypeError):
+                return Response(
+                    {"document_type": "Choose a valid document type for the duplicate."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+        elif request.data.get("document_type"):
+            return Response(
+                {"document_type": "Payment run workflows cannot be assigned to a document type."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
         with transaction.atomic():
             clone = WorkflowTemplate.objects.create(
                 name=new_name, description=source.description,
                 target_type=source.target_type,
-                document_type=source.document_type,
+                document_type=document_type,
                 is_active=True, created_by=request.user,
                 definition=source.definition,  # Preserve v2 workflow definition
             )

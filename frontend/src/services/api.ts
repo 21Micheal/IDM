@@ -1451,10 +1451,13 @@ export const workflowAPI = {
 
   deleteTemplate: (id: string) => api.delete(`/workflows/templates/${id}/`),
 
-  duplicateTemplate: (id: string, name?: string) =>
+  duplicateTemplate: (id: string, name?: string, documentTypeId?: string) =>
     api.post(
       `/workflows/templates/${id}/duplicate/`,
-      name ? { name } : {}
+      {
+        ...(name ? { name } : {}),
+        ...(documentTypeId ? { document_type: documentTypeId } : {}),
+      }
     ),
 
   reorderSteps: (templateId: string, stepIds: string[]) =>

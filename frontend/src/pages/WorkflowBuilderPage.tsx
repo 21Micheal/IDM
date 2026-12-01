@@ -2815,26 +2815,13 @@ function DuplicateTemplateModal({
   const activeDocTypes = useMemo(() => docTypes.filter((d) => d.is_active), [docTypes]);
 
   const duplicateMutation = useMutation({
-    mutationFn: () => workflowAPI.duplicateTemplate(template.id, newName.trim() || undefined),
-    onSuccess: async ({ data }) => {
-      let cloned = normalizeTemplate(data as WorkflowTemplate);
-      if (selectedDocTypeId && selectedDocTypeId !== template.document_type) {
-        try {
-          const patchRes = await workflowAPI.updateTemplate(cloned.id, {
-            name: cloned.name, description: cloned.description,
-            target_type: "document",
-            document_type: selectedDocTypeId, is_active: true,
-            steps: (cloned.steps ?? []).map(stepToPayload),
-            // Preserve branching when the copy is moved to another document type.
-            ...(cloned.definition
-              ? { definition: { ...cloned.definition, blocks: mapSteps(cloned.definition.blocks, (st) => stepToPayload(st as WorkflowStep) as StepData) } }
-              : {}),
-          });
-          cloned = normalizeTemplate(patchRes.data as WorkflowTemplate);
-        } catch {
-          toast.warning("Duplicated, but could not update document type");
-        }
-      }
+    mutationFn: () => workflowAPI.duplicateTemplate(
+      template.id,
+      newName.trim() || undefined,
+      isPaymentRun ? undefined : selectedDocTypeId ?? undefined,
+    ),
+    onSuccess: ({ data }) => {
+      const cloned = normalizeTemplate(data as WorkflowTemplate);
       toast.success(`"${cloned.name}" created`);
       onDuplicated(cloned);
     },
@@ -2846,6 +2833,7 @@ function DuplicateTemplateModal({
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!newName.trim()) { toast.error("Name is required"); return; }
+    if (!isPaymentRun && !selectedDocTypeId) { toast.error("Choose a document type"); return; }
     duplicateMutation.mutate();
   };
 
