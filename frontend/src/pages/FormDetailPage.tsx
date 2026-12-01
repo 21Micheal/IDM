@@ -322,6 +322,14 @@ function retirementValueIsTrue(value: unknown): boolean {
   return ["true", "1", "yes", "y", "on"].includes(String(value ?? "").trim().toLowerCase());
 }
 
+function retirementComparableValue(value: unknown): string {
+  if (typeof value === "boolean") return value ? "true" : "false";
+  const normalized = String(value ?? "").trim().toLowerCase();
+  if (["true", "1", "yes", "y", "on"].includes(normalized)) return "true";
+  if (["false", "0", "no", "n", "off"].includes(normalized)) return "false";
+  return String(value ?? "");
+}
+
 function retirementDisplayValue(value: unknown): string {
   if (value == null || value === "") return "";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -344,19 +352,18 @@ function retirementRuleMatches(rule: unknown, values: Record<string, unknown>, f
     : typeof ruleRecord.fieldKey === "string" ? [ruleRecord] : [];
   const nested = Array.isArray(ruleRecord.groups) ? ruleRecord.groups as unknown[] : [];
   const results = conditions.map((condition) => {
-    if (condition.source === "user_group") return true;
+    if (condition.source === "user_group") return "true";
     const source = condition.source === "process_step" ? processStep : (() => {
       const referenced = fields.find((field) => field.key === condition.fieldKey || field.id === condition.fieldKey);
       const key = referenced?.key ?? referenced?.id ?? condition.fieldKey;
       const rawValue = values[key];
-      // Visibility rules may use `contains "True"` for a checked checkbox.
-      // Keep booleans in their stored true/false form here; display labels
-      // (Yes/No) are for the confirmation UI and do not satisfy that rule.
-      if (typeof rawValue === "boolean") return rawValue ? "true" : "false";
-      return retirementDisplayValue(rawValue);
+      // Builder rules can store checkbox comparisons as true/false, Yes/No,
+      // or 1/0. Normalize those forms alike so a checked checkbox exposes its
+      // conditional table in the confirmation preview too.
+      return retirementComparableValue(rawValue);
     })();
     return isKnownOperator(String(condition.operator ?? ""))
-      ? matchOperator(String(condition.operator), source, condition.value)
+      ? matchOperator(String(condition.operator), source, retirementComparableValue(condition.value))
       : true;
   });
   results.push(...nested.map((group) => retirementRuleMatches(group, values, fields, processStep)));
@@ -378,7 +385,7 @@ function buildRetirementReview(sections: unknown[], values: Record<string, unkno
       // table in separate sections. Include those sections in the review too.
       return ((field?.type === "checkbox" || field?.type === "boolean" || field?.type === "yes_no")
           && ["nil retirement", "nil settlement", "refund", "claim"].includes(label))
-        || (field?.type === "table" && /retirement|expenditure|expense/.test(`${label} ${key}`));
+        || (field?.type === "table" && /retirement|expenditure|expense|refund|claim/.test(`${label} ${key}`));
     });
   });
   const fields = retirementSections.flatMap((section) => Array.isArray(section.fields)
@@ -391,11 +398,12 @@ function buildRetirementReview(sections: unknown[], values: Record<string, unkno
     return key ? values[key] : undefined;
   };
   const findToggle = (labels: string[], keyFragment: string) => fields.find((field) => {
+    if (!["checkbox", "boolean", "yes_no"].includes(String(field.type ?? ""))) return false;
     const label = String(field.label ?? "").trim().toLowerCase();
     const key = String(field.key ?? field.id ?? "").toLowerCase();
     return labels.includes(label) || key.includes(keyFragment);
   });
-  const exactChoice = findToggle(["nil retirement"], "nil_retirement");
+  const exactChoice = findToggle(["nil retirement", "nil settlement"], "exact_retirement");
   const refundChoice = findToggle(["refund"], "refund");
   const claimChoice = findToggle(["claim"], "claim");
   const hasExplicitOutcomeChoices = Boolean(exactChoice || refundChoice || claimChoice);
