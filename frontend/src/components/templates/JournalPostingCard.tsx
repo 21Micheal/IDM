@@ -81,7 +81,7 @@ function StageRow({
   }, [documentId, posting.stage, stageLabel, onRetryDone]);
 
   return (
-    <div className={`${locked ? "opacity-50 pointer-events-none select-none" : ""}`}>
+    <div className={`min-w-0 max-w-full ${locked ? "opacity-50 pointer-events-none select-none" : ""}`}>
       {/* ── compact status row ── */}
       <div className="flex items-center gap-2 py-2 px-4 min-h-[2.25rem]">
 
@@ -159,17 +159,17 @@ function StageRow({
 
       {/* ── collapsible error detail ── */}
       {hasFailed && expanded && errors.length > 0 && (
-        <div className="mx-4 mb-2 border border-red-200 bg-red-50 divide-y divide-red-100">
+        <div className="mx-4 mb-2 min-w-0 max-w-[calc(100%-2rem)] overflow-hidden border border-red-200 bg-red-50 divide-y divide-red-100">
           {errors.map((e, i) => (
-            <div key={i} className="px-3 py-2 text-[13px] text-red-800 space-y-0.5">
-              <div className="flex items-center gap-1.5 font-semibold">
+            <div key={i} className="min-w-0 px-3 py-2 text-[13px] text-red-800 space-y-0.5">
+              <div className="flex min-w-0 items-start gap-1.5 font-semibold">
                 {e.code && <span className="font-mono bg-red-200 text-red-900 px-1 rounded text-xs">#{e.code}</span>}
-                <span>{e.text}</span>
+                <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">{e.text}</span>
               </div>
               {(e.field || e.value) && (
-                <div className="flex gap-3 text-xs text-red-600 font-mono">
-                  {e.field && <span>field: {e.field}</span>}
-                  {e.value && <span>value: {e.value}</span>}
+                <div className="flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs text-red-600 font-mono">
+                  {e.field && <span className="min-w-0 [overflow-wrap:anywhere]">field: {e.field}</span>}
+                  {e.value && <span className="min-w-0 [overflow-wrap:anywhere]">value: {e.value}</span>}
                 </div>
               )}
             </div>
@@ -340,7 +340,7 @@ export default function JournalPostingCard({
     : isPO ? "SunSystems · LPO" : "SunSystems · Journal";
 
   return (
-    <div className="border border-[#DDE3E9] border-l-2 border-l-[#287EAD] bg-[#F8FAFC]">
+    <div className="min-w-0 max-w-full overflow-hidden border border-[#DDE3E9] border-l-2 border-l-[#287EAD] bg-[#F8FAFC]">
       {/* ── system header ── */}
       <div className="flex items-center gap-2.5 px-4 py-2 border-b border-[#DDE3E9]">
         <Activity className="h-3.5 w-3.5 text-[#287EAD] shrink-0" />

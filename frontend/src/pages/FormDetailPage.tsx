@@ -2347,7 +2347,7 @@ export default function FormDetailPage() {
                         <X className="h-4 w-4" />
                       </button>
                     </div>
-                    <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+                    <div className="min-h-0 min-w-0 flex-1 space-y-3 overflow-x-hidden overflow-y-auto p-4">
                       {isWorkflowActiveOrCompleted(step) && (
                         <ApprovalStagesTable
                           steps={workflowData?.steps ?? []}
