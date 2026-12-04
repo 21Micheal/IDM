@@ -4,6 +4,7 @@ from .views import (
     LoginView, VerifyOTPView, ResendOTPView,
     MeView, ChangePasswordView, EnableMFAView, UserPreferencesView, UserSignatureView, UserSignatureImageView,
     PasswordResetRequestView, PasswordResetConfirmView, DeploymentView, ConfigView, OIDCExchangeView,
+    LogoutView, BackchannelLogoutView,
     UserViewSet, DepartmentViewSet, UserGroupViewSet, UserDelegationViewSet,
 )
 
@@ -18,7 +19,13 @@ urlpatterns = [
     path("config/",              ConfigView.as_view(),         name="config"),
     # OIDC exchange (Keycloak SSO)
     path("auth/oidc/exchange/",  OIDCExchangeView.as_view(),   name="oidc-exchange"),
+    path(
+        "auth/oidc/backchannel-logout/",
+        BackchannelLogoutView.as_view(),
+        name="oidc-backchannel-logout",
+    ),
     # Auth
+    path("auth/logout/",          LogoutView.as_view(),        name="logout"),
     path("auth/login/",           LoginView.as_view(),         name="login"),
     path("auth/verify-otp/",      VerifyOTPView.as_view(),     name="verify-otp"),
     path("auth/resend-otp/",      ResendOTPView.as_view(),     name="resend-otp"),

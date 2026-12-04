@@ -280,18 +280,24 @@ KEYCLOAK_REALM = env("KEYCLOAK_REALM", default="idp-dev")
 # rotated its signing key) the cache is bypassed automatically.
 OIDC_JWKS_CACHE_TTL = env.int("OIDC_JWKS_CACHE_TTL", default=3600)
 
-# Shared secret for Keycloak's live dms_role mapper and the financial launcher
-# provisioned-check. DMS is not the identity backend.
+# Shared secret for optional internal RBAC introspection. Hub does not require
+# this for launching DMS (licence-only); DMS is not the identity backend.
 DMS_INTERNAL_IDP_API_KEY = env("DMS_INTERNAL_IDP_API_KEY", default="")
 
 # ── Auth Mode ────────────────────────────────────────────────────────────────
 # Controls which authentication method the login page displays:
-#   keycloak  — Enterprise SSO via Keycloak (spoke/service-provider deployments)
+#   keycloak  — Enterprise SSO via Keycloak (Hub-facilitated SP deployments).
+#               Access is licensed in the financial system; DMS only owns local RBAC.
+#               First SSO JIT-binds/creates a local user (no DMS login allowlist).
 #   native    — Standalone email/password + OTP (SSO endpoints are disabled)
 # This is a deployment-time configuration, not a runtime user toggle.
 # In keycloak mode, POST /api/v1/auth/login remains available only with
 # break_glass=true for the hidden /admin/admin/ emergency page.
 AUTH_MODE = env("AUTH_MODE", default="native")
+
+# Hub (financial system) browser origin. In keycloak/spoke mode, DMS logout and
+# the DMS login page send users here so the integrated flow always starts at Hub.
+HUB_PUBLIC_URL = env("HUB_PUBLIC_URL", default="http://localhost:3001")
 
 # Switch to S3 by setting USE_S3=True in env
 if env.bool("USE_S3", default=False):

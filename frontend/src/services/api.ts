@@ -267,6 +267,8 @@ export type AuthModeConfig = {
   keycloak_url?: string;
   keycloak_realm?: string;
   oidc_client_id?: string;
+  /** Financial system origin — spoke mode entry after logout / on /login. */
+  hub_public_url?: string;
 };
 
 export const authAPI = {
@@ -289,6 +291,9 @@ export const authAPI = {
 
   oidcExchange: (data: { id_token: string }) =>
     api.post("/auth/oidc/exchange/", data),
+
+  /** Blacklist the refresh token (Hub-compatible logout prelude). */
+  logout: (refresh: string) => api.post("/auth/logout/", { refresh }),
 
   requestPasswordReset: (data: { email: string }) =>
     api.post("/auth/password-reset/request/", data),

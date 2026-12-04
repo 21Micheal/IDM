@@ -25,7 +25,7 @@ import { toast } from "@/components/ui/vault-toast";
 export default function OIDCCallbackPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setTokens, setUser, setDeployment, setAuthMode } = useAuthStore();
+  const { setTokens, setUser, setIdToken, setDeployment, setAuthMode } = useAuthStore();
   const processed = useRef(false);   // prevent double-execution in React StrictMode
 
   useEffect(() => {
@@ -73,6 +73,8 @@ export default function OIDCCallbackPage() {
         } = res.data;
 
         applyServerSessionPolicy(session_policy);
+        // Keep id_token for Keycloak end-session (same SLO path as the Hub).
+        setIdToken(oidcUser.id_token);
         setTokens(access, refresh);
         setUser(user);
         if (deployment) setDeployment(deployment);

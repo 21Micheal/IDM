@@ -56,17 +56,36 @@ function getOidcManager(): UserManager {
       }
 
       logout();
-      window.location.replace("/login");
+      window.location.replace(hubLoginUrl());
     });
   }
 
   return oidcManager;
 }
 
-/** Redirect the browser to the Keycloak login page. */
-export async function oidcLogin(): Promise<void> {
+export type OidcLoginOptions = {
+  /** Prefer this account at Keycloak (Hub-mediated launch). */
+  loginHint?: string;
+  /**
+   * Hub launches omit select_account so the active Keycloak SSO session is used.
+   * Direct DMS login keeps select_account so users can pick an identity.
+   */
+  prompt?: "select_account" | "login" | "none";
+};
+
+/** Redirect the browser to the Keycloak login / SSO page. */
+export async function oidcLogin(options: OidcLoginOptions = {}): Promise<void> {
+  const extraQueryParams: Record<string, string> = {};
+  if (options.loginHint) {
+    extraQueryParams.login_hint = options.loginHint;
+  }
+  const prompt = options.prompt ?? (options.loginHint ? undefined : "select_account");
+  if (prompt) {
+    extraQueryParams.prompt = prompt;
+  }
   await getOidcManager().signinRedirect({
-    extraQueryParams: { prompt: "select_account" },
+    extraQueryParams:
+      Object.keys(extraQueryParams).length > 0 ? extraQueryParams : undefined,
   });
 }
 
@@ -88,8 +107,25 @@ export async function trySilentRenew(): Promise<User | null> {
  * End the Keycloak session. MUST be called last (redirects the browser).
  * Caller must blacklist the refresh token and clear local state first.
  */
+function hubLoginUrl(): string {
+  const fromStore = (useAuthStore.getState().hubPublicUrl || "").replace(/\/$/, "");
+  const fromEnv = (import.meta.env.VITE_HUB_PUBLIC_URL as string | undefined)?.replace(/\/$/, "");
+  const base = fromStore || fromEnv || "";
+  return base ? `${base}/login` : `${window.location.origin}/login`;
+}
+
 export async function oidcLogout(idToken?: string | null): Promise<void> {
   const manager = getOidcManager();
+  let hint = idToken ?? undefined;
+  if (!hint) {
+    try {
+      const stored = await manager.getUser();
+      hint = stored?.id_token;
+    } catch {
+      /* ignore */
+    }
+  }
+  const postLogout = hubLoginUrl();
   try {
     // Clear OIDC user from localStorage BEFORE redirecting to prevent the
     // session monitor from firing UserSignedOut on the /login landing page.
@@ -99,8 +135,8 @@ export async function oidcLogout(idToken?: string | null): Promise<void> {
       /* ignore */
     }
     await manager.signoutRedirect({
-      id_token_hint: idToken ?? undefined,
-      post_logout_redirect_uri: `${window.location.origin}/login`,
+      id_token_hint: hint,
+      post_logout_redirect_uri: postLogout,
     });
   } catch (err) {
     console.warn("Keycloak signout failed:", err);
@@ -109,7 +145,7 @@ export async function oidcLogout(idToken?: string | null): Promise<void> {
     } catch {
       /* ignore */
     }
-    window.location.replace("/login");
+    window.location.replace(postLogout);
   }
 }
 

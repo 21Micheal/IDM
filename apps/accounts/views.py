@@ -150,11 +150,13 @@ class ConfigView(APIView):
     permission_classes = [permissions.AllowAny]
 
     def get(self, request):
+        hub = (getattr(settings, "HUB_PUBLIC_URL", "") or "").rstrip("/")
         return Response({
             "auth_mode": get_auth_mode(),
             "keycloak_url": getattr(settings, "KEYCLOAK_URL", "http://localhost:8080"),
             "keycloak_realm": getattr(settings, "KEYCLOAK_REALM", "idp-dev"),
             "oidc_client_id": getattr(settings, "OIDC_CLIENT_ID", "dms-client"),
+            "hub_public_url": hub,
         })
 
 
@@ -162,8 +164,9 @@ class ConfigView(APIView):
 
 class OIDCExchangeView(APIView):
     """
-    SPA PKCE completed against Keycloak; exchange a validated id_token for hub JWTs.
-    Only available when AUTH_MODE=keycloak.
+    SPA PKCE completed against Keycloak; exchange a validated id_token for DMS JWTs.
+    Only available when AUTH_MODE=keycloak. Resolves/JIT-creates the local user
+    for RBAC — Hub licence is the access gate, not a DMS allowlist.
     """
     authentication_classes = []
     permission_classes = [permissions.AllowAny]
@@ -199,6 +202,75 @@ class OIDCExchangeView(APIView):
         user.last_login = timezone.now()
         user.save(update_fields=["last_login_ip", "last_login"])
         return _auth_tokens_response(user, request, auth_via="keycloak")
+
+
+class LogoutView(APIView):
+    """Blacklist the caller's refresh token (same prelude as Hub before KC logout)."""
+    permission_classes = [permissions.IsAuthenticated]
+
+    def post(self, request):
+        from rest_framework_simplejwt.exceptions import TokenError
+
+        refresh_token = request.data.get("refresh")
+        if refresh_token:
+            try:
+                RefreshToken(refresh_token).blacklist()
+            except (TokenError, AttributeError):
+                pass
+        return Response({"detail": "Logged out."}, status=status.HTTP_200_OK)
+
+
+class BackchannelLogoutView(APIView):
+    """
+    Keycloak back-channel logout (no API key).
+
+    When Hub (or another client) ends the SSO session, Keycloak notifies DMS so
+    local SPA session monitors / outstanding tokens can be cleared.
+    """
+    authentication_classes = []
+    permission_classes = [permissions.AllowAny]
+
+    def post(self, request):
+        import jwt as pyjwt
+
+        logout_token = request.data.get("logout_token")
+        if not logout_token:
+            return Response(
+                {"detail": "logout_token is required"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        try:
+            claims = pyjwt.decode(
+                logout_token,
+                options={"verify_signature": False},
+            )
+            sub = (claims.get("sub") or "").strip()
+            if not (sub or claims.get("sid")):
+                return Response(
+                    {"detail": "Invalid logout token"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            if sub:
+                user = User.objects.filter(keycloak_id=sub).first()
+                if user is not None:
+                    try:
+                        from rest_framework_simplejwt.token_blacklist.models import (
+                            OutstandingToken,
+                        )
+
+                        OutstandingToken.objects.filter(user=user).delete()
+                    except Exception:
+                        pass
+
+            return Response({"detail": "Logout processed"}, status=status.HTTP_200_OK)
+        except pyjwt.PyJWTError as exc:
+            return Response(
+                {"detail": f"Invalid logout token: {exc}"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
 
 
 # ── Session policy ────────────────────────────────────────────────────────────
@@ -746,30 +818,39 @@ class UserViewSet(viewsets.ModelViewSet):
     def create(self, request, *args, **kwargs):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        
+
         user = serializer.save()
         temp_password = serializer.context.get("temp_password")
 
-        # Send welcome email
         if temp_password:
             self._send_welcome_email(user, temp_password)
 
-        # Log the creation
         AuditLog.objects.create(
             event=AuditEvent.USER_CREATED,
             actor=request.user,
             object_type="User",
             object_id=str(user.id),
             object_repr=user.email,
-            changes={"action": "created", "job_description": user.job_description},
+            changes={
+                "action": "created",
+                "job_description": user.job_description,
+                "auth_mode": get_auth_mode(),
+            },
             ip_address=request.META.get("REMOTE_ADDR"),
         )
 
         headers = self.get_success_headers(serializer.data)
+        if is_keycloak_mode():
+            detail = (
+                "Local DMS account created for RBAC. The user signs in via the "
+                "financial system launcher (Keycloak SSO); assign groups/permissions here."
+            )
+        else:
+            detail = "User created successfully. A welcome email has been sent."
         return Response({
             "user": UserSerializer(user).data,
             "temporary_password": temp_password,
-            "detail": "User created successfully. A welcome email has been sent."
+            "detail": detail,
         }, status=status.HTTP_201_CREATED, headers=headers)
 
     def _send_welcome_email(self, user, temp_password):
@@ -832,6 +913,16 @@ If you did not expect this account, please contact your administrator immediatel
 
     @action(detail=True, methods=["post"], url_path="reset-password")
     def reset_password(self, request, pk=None):
+        if is_keycloak_mode():
+            return Response(
+                {
+                    "detail": (
+                        "Passwords are managed by Keycloak via the financial system. "
+                        "Use the identity provider to reset credentials."
+                    )
+                },
+                status=status.HTTP_403_FORBIDDEN,
+            )
         user = self.get_object()
         temp_password = get_random_string(
             length=12,

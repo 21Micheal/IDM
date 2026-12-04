@@ -56,6 +56,8 @@ export interface AuthState {
   user: AuthUser | null;
   accessToken: string | null;
   refreshToken: string | null;
+  /** Keycloak id_token — required as id_token_hint for SSO logout (Hub + DMS). */
+  idToken: string | null;
   /** Absolute expiry timestamp (ms) — when the session must end no matter what. */
   sessionExpiresAt: number | null;
   /** Last time the user interacted, used for the inactivity timeout. */
@@ -67,11 +69,15 @@ export interface AuthState {
    * can choose native redirect vs Keycloak end-session without re-fetching.
    */
   authMode: AuthMode | null;
+  /** Hub origin for spoke logout / login handoff. Persists across logout. */
+  hubPublicUrl: string | null;
   isAuthenticated: boolean;
   setTokens: (access: string, refresh: string) => void;
   setUser: (user: AuthUser) => void;
+  setIdToken: (token: string | null) => void;
   setDeployment: (deployment: DeploymentConfig) => void;
   setAuthMode: (mode: AuthMode) => void;
+  setHubPublicUrl: (url: string | null) => void;
   setSessionPolicy: (policy: Partial<SessionPolicy>) => void;
   recordActivity: () => void;
   logout: () => void;
@@ -84,11 +90,13 @@ export const useAuthStore = create<AuthState>()(
       user: null,
       accessToken: null,
       refreshToken: null,
+      idToken: null,
       sessionExpiresAt: null,
       lastActivityAt: null,
       sessionPolicy: DEFAULT_POLICY,
       deployment: null,
       authMode: null,
+      hubPublicUrl: null,
       isAuthenticated: false,
       setTokens: (access, refresh) =>
         set((state) => {
@@ -109,12 +117,14 @@ export const useAuthStore = create<AuthState>()(
           };
         }),
       setUser: (user) => set({ user }),
+      setIdToken: (token) => set({ idToken: token }),
       setDeployment: (deployment) =>
         set({
           deployment,
           ...(deployment.auth_mode ? { authMode: deployment.auth_mode } : {}),
         }),
       setAuthMode: (authMode) => set({ authMode }),
+      setHubPublicUrl: (hubPublicUrl) => set({ hubPublicUrl }),
       setSessionPolicy: (policy) =>
         set((state) => ({
           sessionPolicy: { ...state.sessionPolicy, ...policy },
@@ -125,11 +135,12 @@ export const useAuthStore = create<AuthState>()(
           user: null,
           accessToken: null,
           refreshToken: null,
+          idToken: null,
           sessionExpiresAt: null,
           lastActivityAt: null,
           deployment: null,
           isAuthenticated: false,
-          // Keep authMode so logout routing (native vs Keycloak) still works.
+          // Keep authMode + hubPublicUrl so logout can hand off to Hub.
         }),
       isSessionExpired: (): boolean => {
         const { sessionExpiresAt, sessionPolicy, lastActivityAt } = get();

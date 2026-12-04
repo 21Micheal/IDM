@@ -267,11 +267,25 @@ function SidebarGroup({
 // ── ProfileMenu (unchanged) ───────────────────────────────────────────────────
 
 async function signOut() {
-  const { authMode, logout } = useAuthStore.getState();
+  // Match Hub: blacklist refresh → clear local SPA state → Keycloak end-session
+  // (id_token_hint). That ends SSO for every client; Hub tabs clear via
+  // monitorSession / back-channel and land on their login screen.
+  const { authMode, logout, idToken, refreshToken } = useAuthStore.getState();
+
+  if (refreshToken) {
+    try {
+      const { authAPI } = await import("@/services/api");
+      await authAPI.logout(refreshToken);
+    } catch {
+      /* ignore — still clear local + IdP session */
+    }
+  }
+
   logout();
+
   if (authMode === "keycloak") {
     const { oidcLogout } = await import("@/lib/oidcClient");
-    await oidcLogout();
+    await oidcLogout(idToken);
     return;
   }
   window.location.replace("/login");

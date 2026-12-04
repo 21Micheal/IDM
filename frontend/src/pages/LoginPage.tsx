@@ -11,7 +11,6 @@ import { Loader2, RefreshCw, ArrowLeft, CheckCircle2 } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 
 import { authAPI } from "@/services/api";
-import { oidcLogin } from "@/lib/oidcClient";
 import {
   useAuthStore,
   applyServerSessionPolicy,
@@ -247,10 +246,14 @@ export default function LoginPage() {
     }
   };
 
-  // Persist auth mode + handle break-glass handoff / already-authenticated.
+  // Persist auth mode + Hub URL for spoke logout handoff.
   useEffect(() => {
     if (authConfig?.auth_mode) {
       setAuthMode(authConfig.auth_mode);
+    }
+    const hub = (authConfig?.hub_public_url || "").replace(/\/$/, "");
+    if (hub) {
+      useAuthStore.getState().setHubPublicUrl(hub);
     }
   }, [authConfig, setAuthMode]);
 
@@ -293,7 +296,8 @@ export default function LoginPage() {
     setUser,
   ]);
 
-  // Keycloak mode: redirect to IdP (unless already signed in locally).
+  // Keycloak/spoke mode: Hub is the entry — send users to the financial system
+  // login/launcher instead of signing them straight back into DMS.
   useEffect(() => {
     if (configLoading || configError) return;
     if (authMode !== "keycloak") return;
@@ -301,18 +305,14 @@ export default function LoginPage() {
       navigate("/", { replace: true });
       return;
     }
-    let cancelled = false;
+    const hub = (
+      authConfig?.hub_public_url ||
+      (import.meta.env.VITE_HUB_PUBLIC_URL as string | undefined) ||
+      ""
+    ).replace(/\/$/, "");
     setSsoRedirecting(true);
-    oidcLogin().catch(() => {
-      if (!cancelled) {
-        setSsoRedirecting(false);
-        toast.error("Unable to reach the identity provider. Try again shortly.");
-      }
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [authMode, configLoading, configError, isAuthenticated, navigate]);
+    window.location.replace(hub ? `${hub}/login` : "http://localhost:3001/login");
+  }, [authMode, authConfig, configLoading, configError, isAuthenticated, navigate]);
 
   const onCredentials = async (values: CredForm) => {
     setLoading(true);
@@ -377,7 +377,7 @@ export default function LoginPage() {
           <Loader2 className="h-8 w-8 animate-spin text-blue-600" />
           <p className="text-sm text-gray-600">
             {authMode === "keycloak"
-              ? "Redirecting to enterprise sign-in…"
+              ? "Returning to the financial system…"
               : "Checking authentication configuration…"}
           </p>
         </div>
@@ -392,24 +392,26 @@ export default function LoginPage() {
           <p className="text-sm text-gray-700">
             {configError
               ? "Could not load authentication configuration. Check that the API is reachable, then refresh."
-              : "Unable to reach the identity provider. Retry to continue with enterprise sign-in."}
+              : "Continue from the financial system to open DMS."}
           </p>
           <button
             type="button"
             onClick={() => {
               if (authMode === "keycloak") {
-                setSsoRedirecting(true);
-                oidcLogin().catch(() => {
-                  setSsoRedirecting(false);
-                  toast.error("Unable to reach the identity provider. Try again shortly.");
-                });
+                const hub = (
+                  authConfig?.hub_public_url ||
+                  useAuthStore.getState().hubPublicUrl ||
+                  (import.meta.env.VITE_HUB_PUBLIC_URL as string | undefined) ||
+                  "http://localhost:3001"
+                ).replace(/\/$/, "");
+                window.location.replace(`${hub}/login`);
               } else {
                 window.location.reload();
               }
             }}
             className="mt-4 inline-flex h-9 items-center justify-center bg-[#155a86] px-5 text-sm text-white"
           >
-            Retry
+            {authMode === "keycloak" ? "Go to financial system" : "Retry"}
           </button>
         </div>
       </div>

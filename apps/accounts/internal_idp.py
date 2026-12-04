@@ -1,7 +1,10 @@
 """
-Role-only internal API for Keycloak's dms_role live mapper and the financial launcher.
+Local RBAC introspection for DMS (optional Hub/tooling consumers).
 
-Identity (lookup for login, passwords, user creation) lives in the financial system.
+Hub gates access to DMS by organisation licence (license_only) — not by probing
+these endpoints. Identity and passwords live in Keycloak / the financial system;
+DMS keeps local users for groups and permissions (JIT-created on SSO when needed).
+
 These endpoints must not inherit DRF JWT/session auth — empty authentication_classes.
 """
 from __future__ import annotations
@@ -59,13 +62,14 @@ def _authorization_payload(user: User) -> dict:
     return {
         "dms_user_id": str(user.id),
         "dms_role": _dms_role(user),
+        "keycloak_id": user.keycloak_id,
         "is_platform_admin": bool(user.is_superuser or user.is_staff),
         "is_dms_admin": bool(user.has_admin_access),
         "groups": group_names,
         "permissions": actions,
         "has_admin_access": bool(user.has_admin_access),
         "updated_at": user.updated_at.isoformat() if user.updated_at else None,
-        "has_usable_password": user.has_usable_password if hasattr(user, 'has_usable_password') else True,
+        "has_usable_password": user.has_usable_password if hasattr(user, "has_usable_password") else True,
     }
 
 
@@ -165,32 +169,9 @@ class InternalIdpUserAuthorizationView(InternalIdpAPIView):
 
 
 class InternalIdpBackchannelLogoutView(InternalIdpAPIView):
-    """Keycloak back-channel logout endpoint for DMS."""
+    """Deprecated path — Keycloak should use /api/v1/auth/oidc/backchannel-logout/."""
+
     def post(self, request):
-        import jwt as pyjwt
+        from .views import BackchannelLogoutView
 
-        logout_token = request.data.get('logout_token')
-        if not logout_token:
-            return Response({"detail": "logout_token is required"}, status=status.HTTP_400_BAD_REQUEST)
-
-        try:
-            # Decode and validate the logout token
-            claims = pyjwt.decode(
-                logout_token,
-                options={'verify_signature': False}  # TODO: Add proper signature validation
-            )
-
-            sid = claims.get('sid')
-            sub = claims.get('sub')
-
-            if not (sid or sub):
-                return Response({"detail": "Invalid logout token"}, status=status.HTTP_400_BAD_REQUEST)
-
-            # DMS issues its own JWTs after OIDC exchange; clients clear local
-            # state on logout. Acknowledge the back-channel notification.
-            return Response({"detail": "Logout processed"}, status=status.HTTP_200_OK)
-
-        except pyjwt.PyJWTError as exc:
-            return Response({"detail": f"Invalid logout token: {str(exc)}"}, status=status.HTTP_400_BAD_REQUEST)
-        except Exception as exc:
-            return Response({"detail": f"Logout processing failed: {str(exc)}"}, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+        return BackchannelLogoutView().post(request)

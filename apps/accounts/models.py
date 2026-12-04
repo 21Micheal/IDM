@@ -96,6 +96,17 @@ class User(AbstractBaseUser, PermissionsMixin):
     first_name = models.CharField(max_length=100)
     last_name  = models.CharField(max_length=100)
     role       = models.CharField(max_length=50, default=Role.VIEWER)
+
+    # Keycloak subject (`sub`). Used only when AUTH_MODE=keycloak for SSO binding.
+    # Not an allowlist: Hub licences access; DMS binds/JIT-creates on first SSO.
+    keycloak_id = models.CharField(
+        max_length=64,
+        unique=True,
+        null=True,
+        blank=True,
+        db_index=True,
+        help_text="Keycloak subject (sub) UUID — durable OIDC identity link.",
+    )
     # Reuse the legacy ldap_dn column for the free-text job description.
     job_description = models.CharField(max_length=255, blank=True, default="", db_column="ldap_dn")
     department = models.ForeignKey(

@@ -169,8 +169,19 @@ class UserSignatureSerializer(serializers.ModelSerializer):
         return f"data:{content_type};base64,{base64.b64encode(raw).decode('ascii')}"
 
 
+def _auth_mode() -> str:
+    from django.conf import settings
+    mode = (getattr(settings, "AUTH_MODE", "native") or "native").strip().lower()
+    return mode if mode in ("native", "keycloak") else "native"
+
+
 class UserCreateSerializer(serializers.ModelSerializer):
-    """Admin creates a user. Password is auto-generated and returned clearly."""
+    """Admin creates a local DMS user.
+
+    native   — temp password + must_change_password (standalone deployments).
+    keycloak — local RBAC row only; identity/login is via Hub → Keycloak SSO.
+               No local password; first SSO binds keycloak_id (JIT if needed).
+    """
     class Meta:
         model  = User
         fields = ["email", "first_name", "last_name", "job_description", "department", "is_active"]
@@ -205,23 +216,29 @@ class UserCreateSerializer(serializers.ModelSerializer):
         return value
 
     def create(self, validated_data):
-        # Generate a strong, readable temporary password
+        if _auth_mode() == "keycloak":
+            self.context["temp_password"] = None
+            user = User.objects.create_user(
+                password=None,
+                must_change_password=False,
+                has_usable_password=False,
+                mfa_enabled=False,
+                **validated_data,
+            )
+            user.set_unusable_password()
+            user.save(update_fields=["password"])
+            return user
+
         temp_password = get_random_string(
             length=12,
             allowed_chars="abcdefghjkmnpqrstuvwxyzABCDEFGHJKMNPQRSTUVWXYZ23456789!@#$",
         )
-
-        # Store in context so the view can return it in the response
         self.context["temp_password"] = temp_password
-
-        user = User.objects.create_user(
+        return User.objects.create_user(
             password=temp_password,
             must_change_password=True,
             **validated_data,
         )
-        print(f"DEBUG: Created user {user.email} with password: {temp_password}")
-        print(f"DEBUG: User password hash: {user.password[:20]}...")
-        return user
 
 
 class UserUpdateSerializer(serializers.ModelSerializer):
