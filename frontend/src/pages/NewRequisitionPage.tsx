@@ -251,6 +251,7 @@ export default function NewRequisitionPage() {
     setFormValues({});
     setFormDirty(false);
     setMissingFields([]);
+    setFormInstanceKey((key) => key + 1);
     supplierPrefillRef.current = null;
     setTemplatePickerOpen(false);
   };
@@ -834,7 +835,7 @@ export default function NewRequisitionPage() {
 
       {/* Backdrop to close template picker on outside click */}
       {templatePickerOpen && (
-        <div className="fixed inset-0 z-40" onClick={() => setTemplatePickerOpen(false)} />
+        <div className="fixed inset-0 z-[5]" onClick={() => setTemplatePickerOpen(false)} />
       )}
     </div>
   );

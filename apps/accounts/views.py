@@ -440,10 +440,10 @@ class PasswordResetRequestView(APIView):
         reset_link = f"{frontend_url}/reset-password?token={token}"
         try:
             send_mail(
-                subject="FseDMS — Password Reset Request",
+                subject="Travel Requisition — Password Reset Request",
                 message=f"""Hello {user.first_name},
 
-You requested a password reset for your FseDMS account.
+You requested a password reset for your Travel Requisition account.
 
 Click the link below to reset your password:
 {reset_link}
@@ -452,7 +452,7 @@ This link will expire in 1 hour.
 
 If you did not request this reset, please ignore this email.
 
-— FseDMS Administration
+— Travel Requisition Administration
 """,
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[user.email],
@@ -613,10 +613,10 @@ class UserViewSet(viewsets.ModelViewSet):
 
         try:
             send_mail(
-                subject="Access Granted: Your FseDMS Account",
+                subject="Your Travel Requisition Account",
                 message=f"""Hello {user.first_name},
 
-Your FseDMS account has been created by an administrator.
+Your Travel Requisition account has been created by an administrator.
 
 Credentials:
     Login ID:  {user.email}
@@ -630,7 +630,7 @@ Login here: {frontend_url}
 
 If you did not expect this account, please contact your administrator immediately.
 
-— FseDMS Administration
+— Travel Requisition Administration
 """,
                 from_email=settings.DEFAULT_FROM_EMAIL,
                 recipient_list=[user.email],
@@ -681,7 +681,7 @@ If you did not expect this account, please contact your administrator immediatel
         frontend_url = getattr(settings, "FRONTEND_URL", "http://localhost:3000")
         try:
             send_mail(
-                subject="FseDMS — your password has been reset",
+                subject="Travel Requisition — your password has been reset",
                 message=f"""Hello {user.first_name},
 
 Your password has been reset by an administrator.
@@ -698,7 +698,7 @@ Next steps:
 For your security, the temporary password works only until you set a new one.
 If you did not expect this reset, contact your administrator immediately.
 
-— FseDMS Administration
+— Travel Requisition Administration
 """,
                 from_email=getattr(settings, "DEFAULT_FROM_EMAIL", "noreply@flaxem.local"),
                 recipient_list=[user.email],
@@ -1269,7 +1269,7 @@ class UserDelegationViewSet(viewsets.ModelViewSet):
         _create_notification(delegation.delegator, message, link, "delegation")
         _send_email(
             delegation.delegator,
-            subject=f"DMS — Workflow delegation to {delegate_name}",
+            subject=f"Travel Requisition — Workflow delegation to {delegate_name}",
             body=(
                 f"Hello {delegation.delegator.first_name},\n\n"
                 f"{message}\n\n"
@@ -1303,11 +1303,11 @@ class UserDelegationViewSet(viewsets.ModelViewSet):
         _create_notification(delegation.delegate, message, link, "delegation")
         _send_email(
             delegation.delegate,
-            subject=f"DMS — Workflow delegation from {delegator_name}",
+            subject=f"Travel Requisition — Workflow delegation from {delegator_name}",
             body=(
                 f"Hello {delegation.delegate.first_name},\n\n"
                 f"{message}\n\n"
-                f"Please log in to DMS and open Workflow to view your delegated workload.\n"
+                f"Please log in to the Travel Requisition system and open Workflow to view your delegated workload.\n"
             ),
         )
 
