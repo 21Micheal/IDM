@@ -21,6 +21,7 @@ import {
   CheckCircle2,
   CircleSlash,
   CalendarClock,
+  Trash2,
 } from "lucide-react";
 import CustomListbox from "@/components/ui/CustomListbox";
 import LineManagerSelect from "@/components/users/LineManagerSelect";
@@ -79,6 +80,7 @@ export default function UserDetailPage() {
   const qc = useQueryClient();
   const [reassignTo, setReassignTo] = useState("");
   const [resetPassword, setResetPassword] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState(false);
 
   const { data: user, isLoading } = useQuery<User>({
     queryKey: ["users", "detail", id],
@@ -177,6 +179,16 @@ export default function UserDetailPage() {
       qc.invalidateQueries({ queryKey: ["users", "detail", id], exact: true });
     },
     onError: (err) => toast.error(extractApiError(err, "Failed to toggle status")),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => usersAPI.delete(id),
+    onSuccess: () => {
+      toast.success("User permanently deleted");
+      void qc.invalidateQueries({ queryKey: ["users"], exact: false });
+      navigate("/admin/users", { replace: true });
+    },
+    onError: (err) => toast.error(extractApiError(err, "Failed to delete user")),
   });
 
   const reassignMutation = useMutation({
@@ -463,6 +475,42 @@ export default function UserDetailPage() {
                 {toggleActiveMutation.isPending ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Power className="w-3.5 h-3.5" />}
                 {user.is_active ? "Deactivate" : "Activate"}
               </button>
+            </div>
+            <div className="mt-5 border-t border-red-200 pt-4">
+              <p className="text-xs font-semibold text-red-800">Permanently delete account</p>
+              <p className="mt-1 max-w-2xl text-[11px] leading-relaxed text-[#5E6870]">
+                This removes the user and account data from the database. Accounts referenced by documents or workflow history cannot be deleted; deactivate those accounts instead.
+              </p>
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => setConfirmDelete(true)}
+                  className="mt-3 inline-flex h-9 items-center gap-1.5 border border-red-300 bg-red-50 px-4 text-xs font-semibold text-red-800 transition-colors hover:bg-red-100"
+                >
+                  <Trash2 className="h-3.5 w-3.5" /> Delete user permanently
+                </button>
+              ) : (
+                <div className="mt-3 flex flex-wrap items-center gap-2" role="alert">
+                  <span className="mr-1 text-xs font-semibold text-red-800">Delete {user.full_name} ({user.email}) permanently?</span>
+                  <button
+                    type="button"
+                    onClick={() => deleteMutation.mutate()}
+                    disabled={deleteMutation.isPending}
+                    className="inline-flex h-9 items-center gap-1.5 bg-red-700 px-4 text-xs font-semibold text-white transition-colors hover:bg-red-800 disabled:opacity-60"
+                  >
+                    {deleteMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+                    Confirm delete
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setConfirmDelete(false)}
+                    disabled={deleteMutation.isPending}
+                    className="h-9 border border-[#C8CDD2] bg-white px-4 text-xs font-semibold text-[#1F2933] hover:bg-[#F5F7F8] disabled:opacity-60"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              )}
             </div>
           </div>
         </section>

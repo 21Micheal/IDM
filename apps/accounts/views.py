@@ -8,7 +8,9 @@ from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.utils.crypto import get_random_string
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q
+from django.db.models.deletion import ProtectedError
 from django.http import FileResponse, Http404
 
 from rest_framework import generics, status, permissions, viewsets, filters, exceptions
@@ -647,20 +649,21 @@ If you did not expect this account, please contact your administrator immediatel
         uid = str(instance.id)
 
         try:
-            instance.delete()
-            AuditLog.objects.create(
-                event=AuditEvent.USER_DELETED,
-                actor=self.request.user,
-                object_type="User",
-                object_id=uid,
-                object_repr=email,
-                changes={"action": "deleted"},
-                ip_address=self.request.META.get("REMOTE_ADDR"),
-            )
-        except Exception:
+            with transaction.atomic():
+                instance.delete()
+                AuditLog.objects.create(
+                    event=AuditEvent.USER_DELETED,
+                    actor=self.request.user,
+                    object_type="User",
+                    object_id=uid,
+                    object_repr=email,
+                    changes={"action": "deleted"},
+                    ip_address=self.request.META.get("REMOTE_ADDR"),
+                )
+        except ProtectedError:
             raise exceptions.ValidationError(
-                "This user cannot be deleted because they are referenced by existing documents or workflows. "
-                "Consider deactivating their account instead."
+                "This user is referenced by existing documents or workflow history and cannot be permanently deleted. "
+                "Deactivate the account instead."
             )
 
     @action(detail=True, methods=["post"], url_path="reset-password")
