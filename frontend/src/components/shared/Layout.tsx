@@ -33,7 +33,7 @@ import {
   LayoutDashboard, FileText, Upload, Search,
   Workflow, Settings, LogOut,
   Bell, Users, Building2, UserRoundCog, Shield,
-  ChevronDown, ChevronRight, ChevronLeft, Archive, ScanLine, Loader2, UserCheck, Monitor, Lock, History, Trash2,
+  ChevronDown, ChevronRight, Menu, Archive, ScanLine, Loader2, UserCheck, Monitor, Lock, History, Trash2,
   BellRing, CircleUserRound, ClipboardCheck, Inbox, ArrowRight, FileSignature, LayoutTemplate, Database,
   Plug, ClipboardList, BarChart3, CreditCard,
 } from "lucide-react";
@@ -866,11 +866,23 @@ export default function Layout() {
     >
 
       {/* ── Single continuous blue command bar (full-width, no sidebar indent)
-          • No logo area / sidebar toggle here — sidebar owns its own toggle.
+          • Sidebar toggle (menu icon) sits on the far left.
           • WorkspaceCommandBar portals its content into #wcb-slot.
           • Global actions (chat / bell / profile) are on the far right.
       ───────────────────────────────────────────────────────────────── */}
       <div className="flex h-14 shrink-0 items-center bg-[#287EAD] text-white">
+
+        {/* Sidebar toggle */}
+        <button
+          type="button"
+          onClick={toggleSidebar}
+          className="ml-4 flex h-10 w-10 shrink-0 items-center justify-center text-white transition-colors hover:bg-white/15 active:scale-95"
+          title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          aria-expanded={!sidebarCollapsed}
+        >
+          <Menu className="h-6 w-6" />
+        </button>
 
         {/* Portal mount — WorkspaceCommandBar from each page renders here */}
         <div id="wcb-slot" className="flex min-w-0 flex-1 items-center" />
@@ -907,30 +919,12 @@ export default function Layout() {
             sidebarCollapsed ? "w-[52px]" : "w-[240px]",
           )}
         >
-          {/* Sidebar header: logo + toggle */}
-          <div className={clsx(
-            "relative flex shrink-0 items-center border-b border-[#C8CDD2] bg-[#F6F7F8]",
-            sidebarCollapsed ? "h-14 justify-center px-0" : "h-16 justify-center px-4",
-          )}>
-            {!sidebarCollapsed && (
-              <div className="flex flex-1 items-center justify-center">
-                <FlaxemLogo variant="dark" />
-              </div>
-            )}
-            <button
-              type="button"
-              onClick={toggleSidebar}
-              className={clsx(
-                "flex h-8 w-8 shrink-0 items-center justify-center text-[#6E767D] transition-colors hover:bg-[#E8EAEC] hover:text-[#1F2933]",
-                !sidebarCollapsed && "absolute right-2 top-1/2 -translate-y-1/2",
-              )}
-              title={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-label={sidebarCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-              aria-expanded={!sidebarCollapsed}
-            >
-              {sidebarCollapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            </button>
-          </div>
+          {/* Sidebar header: logo */}
+          {!sidebarCollapsed && (
+            <div className="flex h-16 shrink-0 items-center justify-center border-b border-[#C8CDD2] bg-[#F6F7F8] px-4">
+              <FlaxemLogo variant="dark" />
+            </div>
+          )}
 
           {/* Nav — scrollable */}
           <nav className="scrollbar-minimal flex-1 overflow-y-auto">
